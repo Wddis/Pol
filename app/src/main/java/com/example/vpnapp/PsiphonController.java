@@ -209,14 +209,19 @@ final class PsiphonController {
         ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
         Network network = VpnTunnelService.findUnderlyingNetwork(manager);
         LinkProperties properties = network == null ? null : manager.getLinkProperties(network);
-        if (properties == null) return;
+        if (properties == null) {
+            log("Psiphon: сведения о физической сети Android недоступны");
+            return;
+        }
+        boolean ipv6 = false;
         for (RouteInfo route : properties.getRoutes()) {
             if (route.isDefaultRoute() && route.getDestination().getAddress() instanceof Inet6Address) {
-                builder.environment().put("ODA_ANDROID_IPV6_ROUTE", "1");
-                return;
+                ipv6 = true;
+                break;
             }
         }
-        builder.environment().put("ODA_ANDROID_IPV6_ROUTE", "0");
+        builder.environment().put("ODA_ANDROID_IPV6_ROUTE", ipv6 ? "1" : "0");
+        log("Psiphon: маршрут IPv6 по данным Android " + (ipv6 ? "есть" : "отсутствует"));
     }
 
     // ---------- Поток oda-psiphon: запуск процесса и чтение сообщений ----------
@@ -320,9 +325,11 @@ final class PsiphonController {
             JSONObject data = notice.optJSONObject("data");
             if (data == null) data = new JSONObject();
             switch (type) {
-                case "BuildInfo":
-                    log("Psiphon: сборка " + clip(data.optString("buildRev")));
+                case "BuildInfo": {
+                    JSONObject build = data.optJSONObject("buildInfo");
+                    log("Psiphon: сборка " + clip((build == null ? data : build).optString("buildRev")));
                     break;
+                }
                 case "ListeningSocksProxyPort": {
                     int port = data.optInt("port");
                     handler.post(() -> onSocksPort(s, port));
