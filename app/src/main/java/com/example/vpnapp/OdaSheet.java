@@ -90,7 +90,7 @@ public class OdaSheet extends BottomSheetDialogFragment {
 
     private void buildMenu() {
         KeyManager keys = KeyManager.get(requireContext());
-        String keySub = keys.key() == null ? null : keys.key() + " · " + keys.leftText();
+        String keySub = keys.key() == null ? null : keys.leftText();
         row(R.drawable.ic_key, true, getString(R.string.menu_key), keySub, v -> page(KEY));
         row(R.drawable.ic_cart, false, getString(R.string.menu_buy), getString(R.string.menu_buy_sub), v -> page(BUY));
         row(R.drawable.ic_doc, false, getString(R.string.menu_howto), getString(R.string.menu_howto_sub), v -> page(HOWTO));

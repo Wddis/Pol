@@ -82,9 +82,9 @@
 
     <!-- 0.11: надпись ODA, подписи капслоком, карточки -->
     <style name="Text.Oda.Logo">
-        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">28sp</item>
-        <item name="android:letterSpacing">0.22</item>
+        <item name="android:letterSpacing">0.14</item>
     </style>
 
     <style name="Text.Oda.Caption">
@@ -98,7 +98,7 @@
     <style name="Text.Oda.Heading">
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">15sp</item>
-        <item name="android:letterSpacing">0.3</item>
+        <item name="android:letterSpacing">0.08</item>
         <item name="android:textAllCaps">true</item>
     </style>
 

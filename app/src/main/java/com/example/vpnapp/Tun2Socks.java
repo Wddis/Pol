@@ -11,8 +11,8 @@ import java.io.IOException;
 import java.io.Writer;
 
 /**
- * tun2socks (hev-socks5-tunnel): пакеты из VPN-интерфейса → локальный SOCKS5 (Tor, Psiphon, ByeDPI).
- * Для Tor/Psiphon DNS обрабатывает mapdns: приложение получает «фиктивный» IP, а имя
+ * tun2socks (hev-socks5-tunnel): пакеты из VPN-интерфейса → локальный SOCKS5 Psiphon.
+ * DNS обрабатывает mapdns: приложение получает «фиктивный» IP, а имя
  * хоста уходит в туннель и резолвится на выходе. Конфиг — {@link Tun2SocksConfig}.
  */
 final class Tun2Socks {
@@ -35,10 +35,9 @@ final class Tun2Socks {
 
     private static native long[] TProxyGetStats();
 
-    /** @param directDns см. {@link Tun2SocksConfig#yaml} */
-    static boolean start(Context context, ParcelFileDescriptor tun, int socksPort, boolean directDns) {
+    static boolean start(Context context, ParcelFileDescriptor tun, int socksPort) {
         try {
-            File config = writeConfig(context, socksPort, directDns);
+            File config = writeConfig(context, socksPort);
             return TProxyStartService(config.getAbsolutePath(), tun.getFd());
         } catch (IOException e) {
             return false;
@@ -67,10 +66,10 @@ final class Tun2Socks {
         }
     }
 
-    private static File writeConfig(Context context, int socksPort, boolean directDns) throws IOException {
+    private static File writeConfig(Context context, int socksPort) throws IOException {
         File file = new File(context.getFilesDir(), CONFIG_FILE);
         try (Writer w = new FileWriter(file, false)) {
-            w.write(Tun2SocksConfig.yaml(socksPort, directDns));
+            w.write(Tun2SocksConfig.yaml(socksPort, false));
         }
         return file;
     }

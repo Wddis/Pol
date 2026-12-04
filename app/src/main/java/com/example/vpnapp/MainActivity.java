@@ -44,7 +44,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -109,11 +108,7 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
     private TextView speedLinkText;
     private TextView speedPing;
     private TextView speedLoad;
-    private TextView engineValue;
-    private TextView killValue;
-    private MaterialSwitch killToggle;
     private View modeRow;
-    private View appsRow;
     private View keyBanner;
     private View[] pages;
     private BottomNavigationView nav;
@@ -163,11 +158,7 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
         speedLinkText = findViewById(R.id.speedLinkText);
         speedPing = findViewById(R.id.speedPing);
         speedLoad = findViewById(R.id.speedLoad);
-        engineValue = findViewById(R.id.engineValue);
-        killValue = findViewById(R.id.killValue);
-        killToggle = findViewById(R.id.killSwitchToggle);
         modeRow = findViewById(R.id.modeRow);
-        appsRow = findViewById(R.id.appsRow);
         keyBanner = findViewById(R.id.keyBanner);
         historyList = findViewById(R.id.historyList);
         settingsList = findViewById(R.id.settingsList);
@@ -178,12 +169,9 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
         // Главная раскладывается ConstraintLayout по пропорциям (activity_main.xml): кнопка занимает свободную
         // высоту, всё помещается без прокрутки и без подгонки из кода; анимаций раскладки на главной нет —
         // они сдвигали карточки, не перекладывая содержимое (0.11.1)
-        modeRow.setBackgroundResource(R.drawable.bg_cell_top);
-        appsRow.setBackgroundResource(R.drawable.bg_cell_bottom);
         showRows();
 
         modeRow.setOnClickListener(v -> openPicker());
-        appsRow.setOnClickListener(v -> openApps());
         keyBanner.setOnClickListener(v -> OdaSheet.openBot(this, "renew"));
         findViewById(R.id.menuButton).setOnClickListener(v -> OdaSheet.open(this, OdaSheet.MENU));
         powerButton.setOnClickListener(v -> {
@@ -191,8 +179,6 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
             onPowerClick();
         });
         speedLink.setOnClickListener(v -> runSpeedTest());
-        findViewById(R.id.engineCell).setOnClickListener(v -> openPicker());
-        findViewById(R.id.killSwitch).setOnClickListener(v -> openKillSwitchSettings());
         findViewById(R.id.historyLog).setOnClickListener(v -> openLog());
         findViewById(R.id.historyClear).setOnClickListener(v -> {
             History.clear();
@@ -477,8 +463,6 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
             speedPing.setText(R.string.speed_ping_none);
             speedLoad.setText(R.string.speed_load_none);
         }
-        engineValue.setText(engineTitle());
-        renderKillSwitch();
         // Секундомер — и в коротком «Подключение…» после подключения (переход способа), с прежнего времени
         // Место под секундомер занято всегда: экран не «прыгает» при подключении
         timerView.setVisibility(connectedAt > 0 ? View.VISIBLE : View.INVISIBLE);
@@ -538,8 +522,9 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
     }
 
     private void startPulse() {
+        if (!Motion.enabled()) return;
         if (pulse != null && pulse.isRunning()) return;
-        pulse = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1f, 0.25f);
+        pulse = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1f, 0.65f);
         pulse.setDuration(700);
         pulse.setRepeatMode(ValueAnimator.REVERSE);
         pulse.setRepeatCount(ValueAnimator.INFINITE);
@@ -549,22 +534,6 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
     private void stopPulse() {
         if (pulse != null) pulse.cancel();
         if (indicator != null) indicator.setAlpha(1f);
-    }
-
-    /** Чем подключены сейчас, иначе — выбранный способ. */
-    private String engineTitle() {
-        if (state == ConnectionState.ON || state == ConnectionState.CONNECTING) {
-            if (StatusBus.ENGINE_BYPASS.equals(engine)) return getString(R.string.engine_bypass);
-            if (StatusBus.ENGINE_PSIPHON.equals(engine)) return getString(R.string.engine_psiphon);
-            if (StatusBus.ENGINE_TOR.equals(engine)) return getString(R.string.engine_tor);
-        }
-        return getString(prefs.getMode().title);
-    }
-
-    private void renderKillSwitch() {
-        int k = prefs.getKillSwitch();
-        killToggle.setChecked(k >= 1);
-        killValue.setText(k == 2 ? R.string.kill_on : k == 1 ? R.string.kill_partial : R.string.kill_off);
     }
 
     /** Секундомер: обновление ровно на смене секунды. */
@@ -611,7 +580,9 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
                 if (isDestroyed()) return;
                 speedLinkText.setText(R.string.speed_test);
                 speedLink.setEnabled(true);
-                if (state != ConnectionState.ON) return;
+                StatusBus.Status current = StatusBus.current();
+                if (current.state != ConnectionState.ON || current.socksPort != port
+                        || current.connectedAt != s.connectedAt) return;
                 if (r.pingMs < 0 && r.mbps < 0) {
                     speedPing.setText(R.string.speed_ping_none);
                     speedLoad.setText(R.string.speed_failed_short);
@@ -628,16 +599,8 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
     // ---------- строки главной ----------
 
     private void showRows() {
-        bindRow(modeRow, R.drawable.ic_bolt, true, getString(R.string.mode_psiphon),
+        bindRow(modeRow, R.drawable.ic_place, false, getString(R.string.set_country),
                 Country.selectionLabel(this, prefs.getCountry()), null);
-        bindRow(appsRow, R.drawable.ic_globe, false, getString(R.string.apps_row), appsText(), null);
-        // На главной подписи в одну строку: высота строк не меняется при смене способа
-        for (View row : new View[]{modeRow, appsRow}) {
-            TextView sub = row.findViewById(R.id.subtitle);
-            sub.setMaxLines(1);
-            sub.setEllipsize(TextUtils.TruncateAt.END);
-        }
-        if (engineValue != null) engineValue.setText(engineTitle());
     }
 
     private String appsText() {
@@ -674,10 +637,10 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
             if (i == t) {
                 boolean wasHidden = p.getVisibility() != View.VISIBLE;
                 p.setVisibility(View.VISIBLE);
-                if (animate && wasHidden) {
+                if (animate && wasHidden && Motion.enabled()) {
                     p.setAlpha(0f);
-                    p.setTranslationY(dp(12));
-                    p.animate().alpha(1f).translationY(0f).setDuration(220)
+                    p.setTranslationY(dp(6));
+                    p.animate().alpha(1f).translationY(0f).setDuration(180)
                             .setInterpolator(new DecelerateInterpolator()).start();
                 } else {
                     p.setAlpha(1f);
@@ -751,7 +714,7 @@ public class MainActivity extends AppCompatActivity implements StatusBus.Listene
     private void buildSettings() {
         settingsList.removeAllViews();
         section(R.string.section_connection);
-        row(R.drawable.ic_place, true, getString(R.string.mode_psiphon),
+        row(R.drawable.ic_place, false, getString(R.string.set_country),
                 getString(R.string.set_country_sub), Country.selectionLabel(this, prefs.getCountry()), v -> openPicker());
         row(R.drawable.ic_globe, false, getString(R.string.set_apps), appsText(), null, v -> openApps());
 

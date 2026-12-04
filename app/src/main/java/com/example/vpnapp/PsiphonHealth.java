@@ -40,6 +40,18 @@ final class PsiphonHealth {
         return Change.LOST;
     }
 
+    void networkChanged() {
+        epoch++;
+        failures = 0;
+    }
+
+    Change socksChanged() {
+        networkChanged();
+        if (!verified) return Change.NONE;
+        verified = false;
+        return Change.LOST;
+    }
+
     Change probe(int ticket, boolean success) {
         if (ticket != epoch || !transportUp) return Change.NONE;
         if (success) {

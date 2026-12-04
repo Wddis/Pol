@@ -22,7 +22,7 @@
     <string name="detail_ip_unknown">IP не определён</string>
 
     <!-- Psiphon -->
-    <string name="psiphon_starting">Подключение к серверу ODA…</string>
+    <string name="psiphon_starting">Подключение к Psiphon…</string>
     <string name="psiphon_reconnecting">Восстанавливаем подключение…</string>
     <string name="psiphon_waiting_network">Ожидаем доступную сеть…</string>
     <string name="psiphon_timeout">За отведённое время HTTPS через туннель не ответил</string>
@@ -111,9 +111,9 @@
     <string name="error_all_blocked">Не удалось подключиться ни через Psiphon, ни через Tor. Попробуйте другую сеть (Wi-Fi) или свои мосты /webtunnel из @GetBridgesBot. Подробности в ЖУРНАЛЕ</string>
     <string name="error_whitelist">В этой сети не удалось подключиться к серверам ODA. Возможно, оператор разрешает только выбранные сайты. Попробуйте другую сеть.</string>
     <string name="error_offline">Нет доступа в интернет. Проверьте подключение</string>
-    <string name="error_psiphon_missing">В этой сборке отсутствует клиент ODA серверов.</string>
+    <string name="error_psiphon_missing">В этой сборке отсутствует клиент Psiphon.</string>
     <string name="error_psiphon_stopped">Подключение не восстановилось. Попробуйте другую сеть.</string>
-    <string name="error_psiphon_failed">Подключение не удалось. Попробуйте «Авто» или другую сеть. Подробности в журнале.</string>
+    <string name="error_psiphon_failed">Подключение не удалось. Проверьте сеть или выберите другой регион. Подробности в журнале.</string>
     <string name="error_bypass_missing">В этой сборке нет модуля обхода DPI. Выберите «Авто» или другой способ</string>
     <string name="error_bypass_stopped">Обход DPI неожиданно остановился</string>
     <string name="error_bypass_failed">Обход DPI не помог: сайты закрыты не по DPI, а по IP, либо «белые списки». Попробуйте «Авто» (Psiphon/Tor) или Wi-Fi. Подробности в ЖУРНАЛЕ</string>
@@ -130,7 +130,7 @@
     <string name="mode_auto_hint">Обход DPI, Psiphon и Tor одновременно: работает тот, кто подключится первым</string>
     <string name="mode_bypass">Обход DPI</string>
     <string name="mode_bypass_hint">Без сервера и ключей: прямое соединение с обходом фильтра. Быстро, но без выбора страны и без анонимности. Не поможет против блокировки по IP</string>
-    <string name="mode_psiphon">ODA сервера</string>
+    <string name="mode_psiphon">Psiphon</string>
     <string name="mode_psiphon_hint">Сеть Psiphon: десяток способов маскировки, подключается быстрее Tor. Не анонимна, как Tor</string>
     <string name="mode_snowflake">Snowflake</string>
     <string name="mode_snowflake_hint">Через браузеры добровольцев (CDN77 и Google AMP)</string>

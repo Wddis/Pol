@@ -49,7 +49,7 @@ public class OdaTileService extends TileService implements StatusBus.Listener {
         tile.setIcon(Icon.createWithResource(this, R.drawable.ic_power));
         tile.setLabel(getString(R.string.app_name));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            String mode = getString(new Prefs(this).getMode().title);
+            String mode = getString(R.string.mode_psiphon);
             tile.setSubtitle(on ? getString(R.string.tile_on, mode)
                     : connecting ? getString(R.string.status_connecting) : mode);
         }
@@ -78,7 +78,7 @@ public class OdaTileService extends TileService implements StatusBus.Listener {
         } catch (RuntimeException e) {
             prepare = new Intent();
         }
-        String mode = getString(new Prefs(this).getMode().title);
+        String mode = getString(R.string.mode_psiphon);
         KeyManager.Gate gate = KeyManager.get(this).gate();
         if (gate != KeyManager.Gate.OK && gate != KeyManager.Gate.NEED_CHECK) {
             // Нет действующего ключа — приложение покажет экран ключа (сервис всё равно не подключит)

@@ -27,8 +27,8 @@ final class PsiphonRoute {
     }
 
     static List<String> initialTransports(String country, String network, String confirmed) {
-        if (!priority(country)) return Collections.emptyList();
         if (learnable(confirmed)) return Collections.singletonList(confirmed);
+        if (!priority(country)) return Collections.emptyList();
         if ("SE".equals(country)) return MEEK;
         if ("NL".equals(country) && ("MOBILE".equals(network) || network.startsWith("MOBILE-"))) {
             return Collections.singletonList(QUIC);

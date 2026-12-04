@@ -19,29 +19,23 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-/**
- * Кнопка включения (0.11, макет владельца): тёмный диск с кольцом и белая иконка питания.
- * Кольцо: серое — не подключено; зелёное со свечением и мягким «дыханием» — подключено;
- * подключение — по серому кольцу бежит зелёная дуга (красная, если подключение идёт дольше минуты);
- * ошибка — красное кольцо.
- */
+/** Monochrome connection control with a restrained state transition. */
 public class PowerButtonView extends View {
 
-    private static final long TRANSITION_MS = 450;
+    private static final long TRANSITION_MS = 260;
     private static final long PRESS_MS = 120;
-    private static final long RELEASE_MS = 300;
+    private static final long RELEASE_MS = 180;
     private static final long SPIN_MS = 1200;
-    private static final long BREATH_MS = 2200;
-    private static final float PRESS_SCALE = 0.94f;
-    private static final float RING_DP = 3f;
-    private static final float GLOW_DP = 26f;
-    private static final float ICON_DP = 64f;
+    private static final long BREATH_MS = 3000;
+    private static final float PRESS_SCALE = 0.97f;
+    private static final float RING_DP = 2f;
+    private static final float GLOW_DP = 14f;
+    private static final float ICON_DP = 54f;
     private static final float ARC_SWEEP = 100f;
 
     private final Paint discPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -130,21 +124,22 @@ public class PowerButtonView extends View {
         boolean on = newState == ConnectionState.ON;
         boolean connecting = newState == ConnectionState.CONNECTING;
         int toRing = on ? colorOn : newState == ConnectionState.ERROR ? colorDanger : colorIdle;
-        float toGlow = on ? 1f : 0f;
+        float toGlow = on ? 0.32f : 0f;
         float toArc = connecting ? 1f : 0f;
         float toIcon = on ? 1f : 0.85f;
 
         cancel(transition);
         if (!on) cancel(breathing);
-        if (connecting) startSpin();
+        boolean motion = Motion.enabled();
+        if (connecting && motion) startSpin();
 
-        if (!animate) {
+        if (!animate || !motion) {
             ringColor = toRing;
             glow = toGlow;
             arcAlpha = toArc;
             iconAlpha = toIcon;
             if (!connecting) cancel(spin);
-            if (on) startBreathing();
+            if (on && motion) startBreathing();
             invalidate();
             return;
         }
@@ -191,7 +186,7 @@ public class PowerButtonView extends View {
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                animatePress(1f, RELEASE_MS, new OvershootInterpolator(3f));
+                animatePress(1f, RELEASE_MS, new DecelerateInterpolator());
                 break;
             default:
                 break;

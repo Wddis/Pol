@@ -18,11 +18,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.HostnameVerifier;
@@ -386,11 +389,45 @@ final class NetProbe {
     /** Время до успешного HTTPS-ответа через SOCKS, без времени запуска туннеля. */
     static long psiphonLatency(int socksPort) {
         if (socksPort <= 0) return -1;
-        for (Site site : new Site[]{FOREIGN[0], FOREIGN[1]}) {
-            long started = System.nanoTime();
-            if (fetchError(site.host, site.path, null, 443, socksPort, 2_500, true) == null) {
-                return Math.max(1, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        return firstSuccessfulProbe(
+                () -> measureHttps(FOREIGN[0], socksPort),
+                () -> measureHttps(FOREIGN[1], socksPort));
+    }
+
+    private static long measureHttps(Site site, int socksPort) {
+        long started = System.nanoTime();
+        if (fetchError(site.host, site.path, null, 443, socksPort, 2_500, true) != null) return -1;
+        return Math.max(1, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+    }
+
+    private static final ExecutorService PSIPHON_CHECKS = Executors.newFixedThreadPool(8, task -> {
+        Thread thread = new Thread(task, "oda-https-check");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    static long firstSuccessfulProbe(Callable<Long> first,
+                                     Callable<Long> second) {
+        ExecutorCompletionService<Long> results = new ExecutorCompletionService<>(PSIPHON_CHECKS);
+        Future<Long> a = results.submit(first);
+        Future<Long> b = results.submit(second);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(3_500);
+        try {
+            for (int i = 0; i < 2; i++) {
+                Future<Long> result = results.poll(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+                if (result == null) return -1;
+                try {
+                    long latency = result.get();
+                    if (latency >= 0) return latency;
+                } catch (ExecutionException ignored) {
+                    // The other endpoint can still confirm connectivity.
+                }
             }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            a.cancel(true);
+            b.cancel(true);
         }
         return -1;
     }

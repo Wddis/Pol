@@ -80,7 +80,7 @@ final class PsiphonController {
     private static final long STALE_WAIT_MS = 3_000;
     private static final long SUMMARY_MS = 20_000;
     private static final long HEALTH_INTERVAL_MS = 45_000;
-    private static final long HEALTH_RETRY_MS = 2_500;
+    private static final long HEALTH_RETRY_MS = 1_000;
     private static final long RECOVERY_TIMEOUT_MS = 40_000;
     private static final int MAX_LOGGED_WARNINGS = 20;
     private static final int MAX_MESSAGE = 200;
@@ -190,6 +190,10 @@ final class PsiphonController {
     @Nullable
     String serverRegion() {
         return serverRegion;
+    }
+
+    int socksPort() {
+        return socksPort;
     }
 
     long latencyMs() {
@@ -408,6 +412,10 @@ final class PsiphonController {
     private void onSocksPort(int s, int port) {
         if (s != session || port == socksPort) return;
         socksPort = port;
+        handler.removeCallbacks(healthCheck);
+        if (health.socksChanged() == PsiphonHealth.Change.LOST && listener != null) {
+            reportLoss(listener);
+        }
         log("Psiphon: SOCKS порт " + port);
         if (health.transportUp() && port > 0) handler.post(healthCheck);
     }
@@ -471,10 +479,8 @@ final class PsiphonController {
         if (change == PsiphonHealth.Change.READY) {
             handler.removeCallbacks(timeout);
             log("Psiphon: HTTPS доступен, " + protocol + ", сервер " + serverRegion);
-            if (!latencyProbe && serverRegion != null && protocol != null
-                    && PsiphonRoute.priority(PsiphonRoute.region(serverRegion))
-                    && PsiphonRoute.learnable(protocol)) {
-                routes.edit().putString(PsiphonRoute.historyKey(serverRegion, networkId), protocol).apply();
+            if (!latencyProbe && PsiphonRoute.learnable(protocol)) {
+                routes.edit().putString(PsiphonRoute.historyKey(selectedRegion, networkId), protocol).apply();
             }
             l.onPsiphonReady(socksPort, serverRegion);
         } else if (change == PsiphonHealth.Change.RESTORED) {
@@ -489,6 +495,7 @@ final class PsiphonController {
     }
 
     void recheckNetwork() {
+        health.networkChanged();
         handler.removeCallbacks(healthCheck);
         handler.post(healthCheck);
     }

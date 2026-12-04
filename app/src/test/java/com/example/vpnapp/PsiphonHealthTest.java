@@ -13,6 +13,30 @@ import static com.example.vpnapp.PsiphonHealth.Change.*;
 
 final class PsiphonHealthTest {
     public static void main(String[] args) throws Exception {
+        PsiphonHealth handoff = new PsiphonHealth();
+        handoff.transport(true);
+        int old = handoff.epoch();
+        handoff.networkChanged();
+        expect(NONE, handoff.probe(old, true));
+        expect(READY, handoff.probe(handoff.epoch(), true));
+        int oldPort = handoff.epoch();
+        expect(LOST, handoff.socksChanged());
+        expect(NONE, handoff.probe(oldPort, true));
+        expect(RESTORED, handoff.probe(handoff.epoch(), true));
+        java.util.concurrent.CountDownLatch fallbackStarted = new java.util.concurrent.CountDownLatch(1);
+        long fast = NetProbe.firstSuccessfulProbe(() -> {
+            fallbackStarted.await();
+            Thread.sleep(10_000);
+            return -1L;
+        }, () -> {
+            fallbackStarted.countDown();
+            return 29L;
+        });
+        if (fast != 29L) throw new AssertionError("Healthy endpoint must win without waiting for the slow one");
+        if (NetProbe.firstSuccessfulProbe(() -> -1L, () -> -1L) != -1) {
+            throw new AssertionError("Two failed endpoints must report failure");
+        }
+
         if (args.length == 1) {
             long latency = NetProbe.psiphonLatency(Integer.parseInt(args[0]));
             if (latency < 0) {
@@ -82,7 +106,9 @@ final class PsiphonHealthTest {
         if (!PsiphonRoute.initialTransports("DE", mobile, "QUIC-OSSH").equals(netherlands)
                 || !PsiphonRoute.initialTransports("NL", mobile, "OSSH").equals(List.of("OSSH"))
                 || !PsiphonRoute.initialTransports("NL", mobile, "unsupported").equals(netherlands)
-                || !PsiphonRoute.initialTransports("FR", mobile, "OSSH").isEmpty()
+                || !PsiphonRoute.initialTransports("FR", mobile, "OSSH").equals(List.of("OSSH"))
+                || !PsiphonRoute.initialTransports("", "WIFI", "TLS-OSSH").equals(List.of("TLS-OSSH"))
+                || !PsiphonRoute.initialTransports("", "WIFI", "unsupported").isEmpty()
                 || PsiphonRoute.historyKey("nl", mobile).equals(PsiphonRoute.historyKey("NL", "WIFI"))) {
             throw new AssertionError("Unexpected learned transport policy");
         }
@@ -99,7 +125,8 @@ final class PsiphonHealthTest {
             if (NetProbe.psiphonHealth(proxy.getLocalPort())) {
                 throw new AssertionError("SOCKS without HTTPS must not count as ready");
             }
-            if (!requests.get(5, TimeUnit.SECONDS).equals(List.of("www.google.com", "www.cloudflare.com"))) {
+            if (!new java.util.HashSet<>(requests.get(5, TimeUnit.SECONDS))
+                    .equals(java.util.Set.of("www.google.com", "www.cloudflare.com"))) {
                 throw new AssertionError("Both probe domains must be sent to SOCKS for remote DNS");
             }
         }

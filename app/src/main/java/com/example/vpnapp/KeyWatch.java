@@ -59,6 +59,11 @@ final class KeyWatch {
         net.execute(() -> keys.check(false, "", 0));
     }
 
+    void close() {
+        stopped();
+        net.shutdown();
+    }
+
     private void tick() {
         if (!running) return;
         KeyManager.Gate g = keys.gate();

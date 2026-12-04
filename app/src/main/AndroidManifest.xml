@@ -46,7 +46,7 @@
             android:name=".PageActivity"
             android:exported="false" />
 
-        <!-- VPN: весь трафик телефона через Tor -->
+        <!-- VPN: трафик выбранных приложений через Psiphon -->
         <service
             android:name=".VpnTunnelService"
             android:exported="false"
@@ -57,7 +57,7 @@
             </intent-filter>
         </service>
 
-        <!-- Плитка в шторке уведомлений: подключить последним способом / отключить -->
+        <!-- Плитка в шторке уведомлений: подключить или отключить Psiphon -->
         <service
             android:name=".OdaTileService"
             android:exported="true"

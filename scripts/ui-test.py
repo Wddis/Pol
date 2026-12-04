@@ -187,20 +187,17 @@ def bounds(n):
 
 
 def cards_ok(where):
-    """Нижние карточки (тест скорости, способ) видны целиком, с содержимым и не уходят под навигацию
-    (баг 0.11.x: после смены способа или подключения через Psiphon карточки пустели или уезжали вниз)."""
     root = dump()
-    nav, speed, tools = (find(rid=r, root=root) for r in ("nav", "speedCard", "toolsCard"))
-    ok(speed is not None and tools is not None and nav is not None, f"{where}: карточки и навигация на экране")
-    if speed is None or tools is None or nav is None:
+    nav, speed = (find(rid=r, root=root) for r in ("nav", "speedCard"))
+    ok(speed is not None and nav is not None, f"{where}: скорость и навигация на экране")
+    if speed is None or nav is None:
         return
-    nav_top = bounds(nav)[1]
-    for name, n in (("тест скорости", speed), ("способ и Kill Switch", tools)):
-        x1, y1, x2, y2 = bounds(n)
-        ok(y2 - y1 > 60 and y2 <= nav_top + 2, f"{where}: карточка «{name}» целиком над навигацией ({y1}–{y2}, навигация с {nav_top})")
+    _, top, _, bottom = bounds(speed)
+    ok(bottom - top > 60 and bottom <= bounds(nav)[1] + 2,
+       f"{where}: тест скорости целиком над навигацией")
     all_text = " ".join(n.get("text") or "" for n in nodes(root))
-    for t in ("Пинг", "Загрузка", "Тест скорости", "Kill Switch"):
-        ok(t in all_text, f"{where}: в карточках есть «{t}»")
+    for label in ("Пинг", "Загрузка", "Тест скорости"):
+        ok(label in all_text, f"{where}: есть «{label}»")
 
 
 def crashed():
@@ -268,7 +265,7 @@ def main():
     shot("главная")
     bad = overlaps()
     ok(not bad, "главная: тексты не налезают друг на друга" + (": " + ", ".join(bad) if bad else ""))
-    for rid in ("modeRow", "appsRow", "powerButton", "status", "speedCard", "toolsCard", "nav"):
+    for rid in ("modeRow", "powerButton", "status", "speedCard", "nav"):
         ok(find(rid=rid) is not None, f"главная: виден {rid}")
     banner = find(text="Ключ: осталось", contains=True)
     bt = banner.get("text") if banner is not None else ""
@@ -284,14 +281,14 @@ def main():
     if tap(rid="measure_region_latency"):
         ok(wait(5, rid="region_latency") is not None, "в строках стран появились индикаторы")
     shot("ода-сервера")
-    tap(text="Германия (Анти-глушилка)")
+    tap(text="Германия")
     time.sleep(1.5)
     ok(find(rid="powerButton") is not None, "список стран закрылся после выбора")
     close_sheet()
     shot("главная-после-смены-страны")
-    ok(find(text="ODA сервера", rid="title") is not None, "режим «ODA сервера» виден")
+    ok(find(text="Страна выхода", rid="title") is not None, "на главной видна страна выхода")
     ok(find(text="Германия", rid="subtitle", contains=True) is not None, "страна изменилась")
-    for rid in ("speedCard", "toolsCard", "engineValue", "speedLinkText"):
+    for rid in ("speedCard", "speedLinkText"):
         ok(find(rid=rid) is not None, f"после смены страны виден {rid}")
     ok(not overlaps(), "после смены страны ничего не налезает")
     cards_ok("после смены страны")
@@ -301,10 +298,12 @@ def main():
     time.sleep(1.5)
     close_sheet()
     ok(find(text="Авто", rid="subtitle") is not None, "восстановлен автоматический выбор")
-    tap(rid="appsRow")
+    tap(text="Настройки")
+    tap(text="Приложения через VPN")
     time.sleep(3)
     shot("приложения")
     back()
+    tap(text="Главная")
 
     print("3) Меню ☰ и страницы")
     pages = [("Информация о ключе", "ключ-страница"), ("Как купить", "как-купить"), ("Инструкция", "инструкция"),
@@ -313,6 +312,7 @@ def main():
         tap(rid="menuButton")
         if title == pages[0][0]:
             shot("меню")
+            ok(find(text=KEY) is None, "меню скрывает полное значение ключа")
         if tap(text=title):
             time.sleep(1)
             shot(name)

@@ -2,6 +2,8 @@ package com.example.vpnapp;
 
 import android.animation.LayoutTransition;
 import android.animation.TimeInterpolator;
+import android.animation.ValueAnimator;
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
@@ -20,11 +22,16 @@ final class Motion {
     private Motion() {
     }
 
+    static boolean enabled() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled();
+    }
+
     /**
      * Содержимое листа появляется по очереди сверху вниз (небольшой подъём и проявление), пока сам
      * лист выезжает (anim/sheet_enter) — без резкого «скачка» всего текста сразу.
      */
     static void reveal(ViewGroup root) {
+        if (!enabled()) return;
         float shift = root.getResources().getDisplayMetrics().density * 12;
         for (int i = 0; i < root.getChildCount(); i++) {
             View child = root.getChildAt(i);
@@ -42,6 +49,7 @@ final class Motion {
      * перескока, когда что-то показывается или прячется).
      */
     static void animateLayout(ViewGroup group) {
+        if (!enabled()) return;
         LayoutTransition t = new LayoutTransition();
         t.enableTransitionType(LayoutTransition.CHANGING);
         t.setDuration(LAYOUT_MS);

@@ -37,11 +37,6 @@ public class LogSheet extends BottomSheetDialogFragment {
     // Насколько от низа ещё считается «прокручен до конца»
     private static final int BOTTOM_SLOP_DP = 48;
 
-    // Хвосты журналов IPtProxy и Snowflake на момент очистки: их файлы ведут сами мосты, поэтому после
-    // «ОЧИСТИТЬ» показываем только то, что появилось в них позже
-    private static String ptAtClear = "";
-    private static String sfAtClear = "";
-
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable refresher = this::refreshLoop;
     private TextView textView;
@@ -116,12 +111,10 @@ public class LogSheet extends BottomSheetDialogFragment {
      */
     private void clear() {
         DiagLog.clear();
-        ptAtClear = PtController.logTail();
-        sfAtClear = SnowflakeClient.logTail(requireContext());
         StatusBus.Status s = StatusBus.current();
         DiagLog.add("Журнал очищен · ODA " + appVersion() + " · " + getString(stateText(s.state))
                 + (s.engine.isEmpty() ? "" : " через " + s.engine)
-                + " · способ «" + getString(new Prefs(requireContext()).getMode().title) + "»");
+                + " · способ «" + getString(R.string.mode_psiphon) + "»");
         textView.animate().alpha(0f).setDuration(120).withEndAction(() -> {
             show(buildText(), false);
             scroll.scrollTo(0, 0);
@@ -153,20 +146,7 @@ public class LogSheet extends BottomSheetDialogFragment {
     private String buildText() {
         String log = DiagLog.dump();
         if (log.isEmpty()) return getString(R.string.log_empty);
-        String pt = newSince(PtController.logTail(), ptAtClear);
-        String sf = newSince(SnowflakeClient.logTail(requireContext()), sfAtClear);
-        return log + (pt.isEmpty() ? "" : "\n--- IPtProxy ---\n" + pt)
-                + (sf.isEmpty() ? "" : "\n--- Snowflake ---\n" + sf)
-                + "\n--- " + Build.MANUFACTURER + " " + Build.MODEL + ", API " + Build.VERSION.SDK_INT;
-    }
-
-    /** Часть хвоста после последней строки снимка (снимок пуст — весь хвост). */
-    private static String newSince(String tail, String snapshot) {
-        String s = snapshot.trim();
-        if (s.isEmpty()) return tail;
-        String last = s.substring(s.lastIndexOf('\n') + 1);
-        int i = tail.lastIndexOf(last);
-        return i >= 0 ? tail.substring(i + last.length()).trim() : tail;
+        return log + "\n--- " + Build.MANUFACTURER + " " + Build.MODEL + ", API " + Build.VERSION.SDK_INT;
     }
 
     private void copy(String text) {

@@ -6,7 +6,7 @@ def odaPreview = providers.gradleProperty('odaPreview').isPresent()
 
 android {
     namespace = 'com.example.vpnapp'
-    // tor-android требует compileSdk 37.1+ (Android 17); targetSdk остаётся 36
+    ndkVersion = '29.0.14206865'
     compileSdk {
         version = release(37) {
             it.minorApiLevel = 2
@@ -17,8 +17,8 @@ android {
         applicationId = 'com.example.vpnapp'
         minSdk = 24
         targetSdk = 36
-        versionCode = 30
-        versionName = '0.14.1'
+        versionCode = 31
+        versionName = '0.14.2'
         manifestPlaceholders.odaAppLabel = odaPreview ? 'ODA Preview' : '@string/app_name'
 
         // Только ARM: реальные телефоны (x86 нужен лишь эмуляторам, экономим ~15 МБ).
@@ -35,8 +35,7 @@ android {
         }
     }
 
-    // Свой клиент Snowflake (libsnowflake.so) и Psiphon (libpsiphon.so) запускаются
-    // как программы: библиотеки должны быть распакованы из APK в папку приложения
+    // Psiphon запускается как программа из распакованной нативной библиотеки.
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -80,8 +79,4 @@ dependencies {
     implementation 'com.google.android.material:material:1.14.0'
     // Главный экран: раскладка по пропорциям, без прокрутки на любом телефоне
     implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
-    implementation 'info.guardianproject:tor-android:0.4.9.14'
-    implementation 'info.guardianproject:jtorctl:0.4.5.7'
-    // Мосты: snowflake, obfs4, webtunnel, meek (обход блокировки Tor)
-    implementation 'com.netzarchitekten:IPtProxy:5.7.0'
 }

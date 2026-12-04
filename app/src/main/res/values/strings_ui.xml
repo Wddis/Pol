@@ -27,7 +27,7 @@
     <string name="speed_need_on">Тест скорости — после подключения</string>
     <string name="engine_label">Способ</string>
     <string name="engine_bypass">Обход DPI</string>
-    <string name="engine_psiphon">ODA сервера</string>
+    <string name="engine_psiphon">Psiphon</string>
     <string name="engine_tor">Tor</string>
     <string name="kill_switch_label">Kill Switch</string>
     <string name="kill_on">Включён</string>
@@ -58,7 +58,7 @@
     <string name="set_apps">Приложения через VPN</string>
     <string name="set_kill">Kill Switch</string>
     <string name="set_kill_sub">«Постоянная VPN» и «Блокировать соединения без VPN» в настройках Android</string>
-    <string name="set_country_sub">Через какую страну выходить в интернет (Psiphon и Tor)</string>
+    <string name="set_country_sub">Регион сервера Psiphon</string>
     <string name="set_tile">Плитка в шторке</string>
     <string name="set_tile_sub">Включать ODA одним касанием, не открывая приложение</string>
     <string name="set_tile_hint">Шторка → карандаш «Изменить» → перетащите плитку ODA наверх</string>

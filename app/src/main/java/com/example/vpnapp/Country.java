@@ -58,8 +58,7 @@ public final class Country {
     }
 
     static String selectionName(Context context, String code) {
-        String name = nameOf(context, code);
-        return PsiphonRoute.priority(code) ? context.getString(R.string.country_anti_label, name) : name;
+        return nameOf(context, code);
     }
 
     static String selectionLabel(Context context, String code) {

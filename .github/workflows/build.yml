@@ -29,21 +29,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          submodules: recursive
+      - name: Fetch tun2socks
+        run: git submodule update --init --recursive app/src/main/jni/hev-socks5-tunnel
 
-      # JDK 25: tor-android 0.4.9.14 собран под Java 24+.
-      # Исходники приложения остаются на уровне Java 17.
       - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
-
-      # Логика выбора стратегии обхода DPI и строки ByeDPI — на компьютере, за секунды
-      - name: Test DPI bypass strategies
-        run: bash scripts/test-bypass.sh
 
       - name: Test Psiphon readiness and recovery
         run: bash scripts/test-psiphon-health.sh
@@ -62,31 +56,14 @@ jobs:
           npx tsc --noEmit
           node test/run.mjs
 
-      # Имитация телефона: VPN-интерфейс → tun2socks → ByeDPI → «оператор» с DPI → «интернет»,
-      # с нагрузкой DNS как у телефона (ошибка 0.8.5: «подключено», а интернета нет)
-      - name: Simulate phone traffic through tun2socks and ByeDPI
-        run: |
-          sudo python3 -m pip install --quiet --break-system-packages pyroute2
-          sudo -E env "PATH=$PATH" bash scripts/test-tun.sh
-
-      # NDK для tun2socks: Android Gradle Plugin сам ставит нужную версию
-      # через sdkmanager, если её нет на раннере.
-
-      # Свой клиент Snowflake с маскировкой DTLS (covert-dtls) и Psiphon: Go + NDK раннера
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
           go-version: '1.26'
           cache: false
 
-      - name: Build Snowflake client
-        run: bash scripts/build-snowflake.sh
-
       - name: Build Psiphon client and server list
         run: bash scripts/build-psiphon.sh
-
-      - name: Build ByeDPI (DPI bypass)
-        run: bash scripts/build-byedpi.sh
 
       # Постоянный ключ подписи: APK ставится поверх старой версии. В публичном репозитории ключа нет —
       # сервер бота отдаёт его только по токену OIDC, который GitHub выдаёт workflow этого репозитория
@@ -116,13 +93,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
-      - name: Check Snowflake and Psiphon in APK
+      - name: Check Psiphon in APK
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
-          unzip -l "$APK" | grep -E 'libsnowflake.so|libpsiphon.so|libbyedpi.so|psiphon/server_list.txt'
-          test "$(unzip -l "$APK" | grep -c libsnowflake.so)" -eq 2
+          unzip -l "$APK" | grep -E 'libpsiphon.so|psiphon/server_list.txt'
           test "$(unzip -l "$APK" | grep -c libpsiphon.so)" -eq 2
-          test "$(unzip -l "$APK" | grep -c libbyedpi.so)" -eq 2
+          ! unzip -Z1 "$APK" | grep -E '^lib/.*/(libtor|libgojni|libbyedpi|libsnowflake)\.so$'
           test "$(unzip -l "$APK" | grep -c assets/psiphon/server_list.txt)" -eq 1
 
       - name: Check tun2socks in APK (JNI class, oda-hev.h)
@@ -162,18 +138,16 @@ jobs:
         run: cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/phone.apk"
 
       # Для эмулятора (job «ui») — отдельный APK x86_64: под трансляцией ARM→x86 в эмуляторе падает Go
-      # (Psiphon, IPtProxy), а на телефонах ARM её нет. Телефонный APK выше не меняется.
+      # (Psiphon), а на телефонах ARM её нет. Телефонный APK выше не меняется.
       - name: Build emulator APK (x86_64)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.test_key != '' }}
         env:
           ODA_ABIS: x86_64
         run: |
-          bash scripts/build-snowflake.sh
           bash scripts/build-psiphon.sh
-          bash scripts/build-byedpi.sh
           ./gradlew assembleDebug -PodaEmulator --stacktrace
           APK=app/build/outputs/apk/debug/app-debug.apk
-          for lib in libsnowflake.so libpsiphon.so libbyedpi.so libhev-socks5-tunnel.so libgojni.so; do
+          for lib in libpsiphon.so libhev-socks5-tunnel.so; do
             unzip -l "$APK" | grep -q "lib/x86_64/$lib" || { echo "нет lib/x86_64/$lib"; exit 1; }
           done
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/'; then echo "в APK эмулятора попал ARM"; exit 1; fi
