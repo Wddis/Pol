@@ -41,6 +41,10 @@ if [ "$(git -C "$SRC" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$COMM
     git -C "$SRC" fetch -q --depth 1 origin "$COMMIT"
     git -C "$SRC" checkout -q --detach FETCH_HEAD
 fi
+PATCH="$ROOT/scripts/psiphon-android-network.patch"
+if ! git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
+    git -C "$SRC" apply "$PATCH"
+fi
 echo "Psiphon $(git -C "$SRC" rev-parse --short=10 HEAD): $SRC"
 
 build() {

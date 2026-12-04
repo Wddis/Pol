@@ -18,8 +18,8 @@ android {
         applicationId = 'com.example.vpnapp'
         minSdk = 24
         targetSdk = 36
-        versionCode = 31
-        versionName = '0.14.2'
+        versionCode = 32
+        versionName = '0.14.3'
         manifestPlaceholders.odaAppLabel = odaPreviewSideBySide ? 'ODA Psiphon Preview' :
                 odaPreview ? 'ODA Preview' : '@string/app_name'
 

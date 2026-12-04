@@ -33,6 +33,11 @@ final class PsiphonHealthTest {
             return 29L;
         });
         if (fast != 29L) throw new AssertionError("Healthy endpoint must win without waiting for the slow one");
+        long slow = NetProbe.firstSuccessfulProbe(() -> -1L, () -> {
+            Thread.sleep(4_000);
+            return 4_000L;
+        });
+        if (slow != 4_000L) throw new AssertionError("A valid four-second response must count as ready");
         if (NetProbe.firstSuccessfulProbe(() -> -1L, () -> -1L) != -1) {
             throw new AssertionError("Two failed endpoints must report failure");
         }

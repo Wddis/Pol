@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
@@ -34,7 +35,7 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
 
 
     private static final String TAG = "VpnTunnelService";
-    private static final int CONNECT_TIMEOUT_MS = 35_000;
+    private static final int CONNECT_TIMEOUT_MS = 55_000;
     private static final int MAX_RESTARTS = 3;
     private static final long NETWORK_SETTLE_MS = 300;
     private static final long DATA_PATH_CHECK_MS = 5_000;
@@ -78,7 +79,11 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
         connectivity = getSystemService(ConnectivityManager.class);
         if (connectivity != null) {
             try {
-                connectivity.registerDefaultNetworkCallback(networkCallback);
+                NetworkRequest physicalNetwork = new NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                        .build();
+                connectivity.registerNetworkCallback(physicalNetwork, networkCallback);
             } catch (RuntimeException e) {
                 Log.w(TAG, "default network callback", e);
                 connectivity = null;
@@ -142,7 +147,7 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
         }
         active = true;
         restartCount = 0;
-        underlyingNetwork = connectivity == null ? null : connectivity.getActiveNetwork();
+        underlyingNetwork = findUnderlyingNetwork(connectivity);
         if (!replaceInterface()) return;
         startPsiphon();
     }
@@ -180,9 +185,7 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
 
     private void checkUnderlyingNetwork() {
         if (!active || connectivity == null) return;
-        Network next = connectivity.getActiveNetwork();
-        NetworkCapabilities caps = next == null ? null : connectivity.getNetworkCapabilities(next);
-        if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return;
+        Network next = findUnderlyingNetwork(connectivity);
         if (Objects.equals(next, underlyingNetwork)) return;
         underlyingNetwork = next;
         worker.removeCallbacks(restartPsiphon);
@@ -236,7 +239,13 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
             publish(ConnectionState.CONNECTING, getString(R.string.psiphon_reconnecting), "");
             worker.postDelayed(restartPsiphon, 500L << restartCount++);
         } else {
-            fail(recovering ? R.string.error_psiphon_stopped : R.string.error_psiphon_failed);
+            if (recovering) {
+                fail(R.string.error_psiphon_stopped);
+            } else {
+                teardown();
+                publish(ConnectionState.ERROR, "", reason);
+                finish();
+            }
         }
     }
 
@@ -361,11 +370,33 @@ public class VpnTunnelService extends VpnService implements PsiphonController.Li
         return cc == null || cc.isEmpty() ? null : cc;
     }
 
+    @Nullable
+    static Network findUnderlyingNetwork(@Nullable ConnectivityManager manager) {
+        if (manager == null) return null;
+        Network current = manager.getActiveNetwork();
+        if (current != null && isPhysicalInternet(manager.getNetworkCapabilities(current))) {
+            return current;
+        }
+        Network fallback = null;
+        for (Network candidate : manager.getAllNetworks()) {
+            NetworkCapabilities caps = manager.getNetworkCapabilities(candidate);
+            if (!isPhysicalInternet(caps)) continue;
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return candidate;
+            if (fallback == null) fallback = candidate;
+        }
+        return fallback;
+    }
+
+    private static boolean isPhysicalInternet(@Nullable NetworkCapabilities caps) {
+        return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
+    }
+
     static String networkId(Context context) {
         ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
         if (cm == null) return "UNKNOWN";
         try {
-            Network n = cm.getActiveNetwork();
+            Network n = findUnderlyingNetwork(cm);
             NetworkCapabilities caps = n != null ? cm.getNetworkCapabilities(n) : null;
             if (caps == null) return "UNKNOWN";
             if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "WIFI";

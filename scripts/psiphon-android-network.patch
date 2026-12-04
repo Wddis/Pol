@@ -1,0 +1,30 @@
+diff --git a/ConsoleClient/main.go b/ConsoleClient/main.go
+index de91a25..1d791f3 100644
+--- a/ConsoleClient/main.go
++++ b/ConsoleClient/main.go
+@@ -204,6 +204,12 @@ func main() {
+ 
+ 	// All config fields should be set before calling Commit.
+ 
++	// Android apps cannot inspect IPv6 routes through netlink on API 30+.
++	// ODA supplies the physical network's route state through LinkProperties.
++	if value := os.Getenv("ODA_ANDROID_IPV6_ROUTE"); value == "0" || value == "1" {
++		config.HasIPv6RouteGetter = odaIPv6Route(value == "1")
++	}
++
+ 	err = config.Commit(true)
+ 	if err != nil {
+ 		psiphon.SetEmitDiagnosticNotices(true, false)
+@@ -468,3 +474,12 @@ func (f *FeedbackWorker) Run(ctx context.Context) error {
+ 
+ 	return nil
+ }
++
++type odaIPv6Route bool
++
++func (route odaIPv6Route) HasIPv6Route() int {
++	if route {
++		return 1
++	}
++	return 0
++}

@@ -386,17 +386,25 @@ final class NetProbe {
         return psiphonLatency(socksPort) >= 0;
     }
 
+    private static final int PSIPHON_PROBE_MS = 8_000;
+
     /** Время до успешного HTTPS-ответа через SOCKS, без времени запуска туннеля. */
     static long psiphonLatency(int socksPort) {
         if (socksPort <= 0) return -1;
-        return firstSuccessfulProbe(
-                () -> measureHttps(FOREIGN[0], socksPort),
-                () -> measureHttps(FOREIGN[1], socksPort));
+        try (Socket first = new Socket(); Socket second = new Socket()) {
+            return firstSuccessfulProbe(
+                    () -> measureHttps(FOREIGN[0], socksPort, first),
+                    () -> measureHttps(FOREIGN[1], socksPort, second));
+        } catch (IOException e) {
+            return -1;
+        }
     }
 
-    private static long measureHttps(Site site, int socksPort) {
+    private static long measureHttps(Site site, int socksPort, Socket socket) {
         long started = System.nanoTime();
-        if (fetchError(site.host, site.path, null, 443, socksPort, 2_500, true) != null) return -1;
+        long deadline = started + TimeUnit.MILLISECONDS.toNanos(PSIPHON_PROBE_MS);
+        if (fetchError(site.host, site.path, null, 443, socksPort,
+                PSIPHON_PROBE_MS, true, socket, deadline) != null) return -1;
         return Math.max(1, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
     }
 
@@ -411,7 +419,7 @@ final class NetProbe {
         ExecutorCompletionService<Long> results = new ExecutorCompletionService<>(PSIPHON_CHECKS);
         Future<Long> a = results.submit(first);
         Future<Long> b = results.submit(second);
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(3_500);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PSIPHON_PROBE_MS);
         try {
             for (int i = 0; i < 2; i++) {
                 Future<Long> result = results.poll(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
@@ -447,7 +455,17 @@ final class NetProbe {
     private static String fetchError(String host, String path, @Nullable InetAddress ip, int port,
                                      int socksPort, int readTimeout, boolean requireSuccess) {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SITE_DEADLINE_MS);
-        Socket raw = new Socket();
+        try (Socket raw = new Socket()) {
+            return fetchError(host, path, ip, port, socksPort, readTimeout, requireSuccess, raw, deadline);
+        } catch (IOException e) {
+            return "ошибка";
+        }
+    }
+
+    @Nullable
+    private static String fetchError(String host, String path, @Nullable InetAddress ip, int port,
+                                     int socksPort, int readTimeout, boolean requireSuccess,
+                                     Socket raw, long deadline) {
         try {
             raw.setSoTimeout(readTimeout);
             raw.setTcpNoDelay(true);
@@ -502,12 +520,6 @@ final class NetProbe {
                     ? null : "HTTP";
         } catch (IOException | RuntimeException e) {
             return "ошибка";
-        } finally {
-            try {
-                raw.close();
-            } catch (IOException ignored) {
-                // уже закрыт
-            }
         }
     }
 

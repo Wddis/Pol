@@ -3,6 +3,10 @@ package com.example.vpnapp;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.RouteInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.SystemClock;
@@ -25,6 +29,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Writer;
 import java.io.OutputStreamWriter;
+import java.net.Inet6Address;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -200,6 +205,20 @@ final class PsiphonController {
         return latencyMs;
     }
 
+    private void configureAndroidNetwork(ProcessBuilder builder) {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        Network network = VpnTunnelService.findUnderlyingNetwork(manager);
+        LinkProperties properties = network == null ? null : manager.getLinkProperties(network);
+        if (properties == null) return;
+        for (RouteInfo route : properties.getRoutes()) {
+            if (route.isDefaultRoute() && route.getDestination().getAddress() instanceof Inet6Address) {
+                builder.environment().put("ODA_ANDROID_IPV6_ROUTE", "1");
+                return;
+            }
+        }
+        builder.environment().put("ODA_ANDROID_IPV6_ROUTE", "0");
+    }
+
     // ---------- Поток oda-psiphon: запуск процесса и чтение сообщений ----------
 
     private void run(int s, File exe, String region, String networkId, @Nullable String deviceRegion) {
@@ -229,7 +248,9 @@ final class PsiphonController {
                     cmd.add(list.getAbsolutePath());
                 }
                 if (s != liveSession) return;
-                p = new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).start();
+                ProcessBuilder builder = new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true);
+                configureAndroidNetwork(builder);
+                p = builder.start();
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w(TAG, "start", e);
                 String reason = "не запустился: " + e.getMessage();
@@ -512,8 +533,11 @@ final class PsiphonController {
 
     private void onTimeout() {
         if (listener == null || health.connectedBefore()) return;
-        log("Psiphon: туннель не готов за " + timeoutMs / 1000 + " с");
-        fail(session, context.getString(R.string.psiphon_timeout));
+        int reason = !health.transportUp() ? R.string.psiphon_timeout_transport
+                : socksPort <= 0 ? R.string.psiphon_timeout_socks : R.string.psiphon_timeout;
+        String message = context.getString(reason);
+        log("Psiphon: " + message + " (" + timeoutMs / 1000 + " с)");
+        fail(session, message);
     }
 
     private void onExit(int s, int code) {
