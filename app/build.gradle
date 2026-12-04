@@ -2,7 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
-def odaPreview = providers.gradleProperty('odaPreview').isPresent()
+def odaPreviewSideBySide = providers.gradleProperty('odaPreviewSideBySide').isPresent()
+def odaPreview = odaPreviewSideBySide || providers.gradleProperty('odaPreview').isPresent()
 
 android {
     namespace = 'com.example.vpnapp'
@@ -19,7 +20,8 @@ android {
         targetSdk = 36
         versionCode = 31
         versionName = '0.14.2'
-        manifestPlaceholders.odaAppLabel = odaPreview ? 'ODA Preview' : '@string/app_name'
+        manifestPlaceholders.odaAppLabel = odaPreviewSideBySide ? 'ODA Psiphon Preview' :
+                odaPreview ? 'ODA Preview' : '@string/app_name'
 
         // Только ARM: реальные телефоны (x86 нужен лишь эмуляторам, экономим ~15 МБ).
         // -PodaEmulator — только x86_64: проверка в эмуляторе CI без трансляции ARM-кода (Go под ней падает)
@@ -60,7 +62,7 @@ android {
     buildTypes {
         debug {
             if (odaPreview) {
-                applicationIdSuffix = '.preview'
+                applicationIdSuffix = odaPreviewSideBySide ? '.preview.psiphon' : '.preview'
                 versionNameSuffix = '-preview'
             } else if (odaKeystore) {
                 signingConfig = signingConfigs.oda
